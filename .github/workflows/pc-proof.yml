@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/r145-pjp-MV1-v2-mutants"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "5b0b1e1d95a92ed9803e6f5518dc42399bf4e9f0"
+  RED: "9dd36ac2695987f4011a1dff6b5ac154df93105b"
+  GREEN: "8a9eeb8e8ed8a2ef149775e394911487da4f8464"
+  REVERT: "c9e1d31edcedb4d1a255ce1b3d9b52bd023b63d6"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -r requirements.txt -r requirements-dev.txt pytest flake8"
+  RUNNER: "python -m pytest -p no:subtests"
+  TEST: "tests.py::ConflictTests::test_failed_move_in_place_keeps_value"
+  REASON: "AssertionError: \\{'l': \\[2, 3\\]\\} != \\{'l': \\[1, 2, 3\\]\\}"
+  REPEAT: "10"
+  SUITE: "python tests.py"
+  CASES: "cases.sh"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "8a9eeb8e8ed8a2ef149775e394911487da4f8464", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
