@@ -320,6 +320,26 @@ class _NullJournal:
 _NO_JOURNAL = _NullJournal()
 
 
+class _AddTracker(_NullJournal):
+    """Also remembers whether an add got as far as changing a container."""
+
+    reached = False
+
+    def setitem(self, container, key, value):
+        self.reached = True
+        super().setitem(container, key, value)
+
+    def insert(self, container, index, value):
+        # a full bounded deque refuses the item, so it does not change
+        self.reached = not (isinstance(container, collections.deque) and
+                            len(container) == container.maxlen)
+        super().insert(container, index, value)
+
+    def append(self, container, value):
+        self.reached = True
+        super().append(container, value)
+
+
 class _Journal:
     """Performs the changes of patch operations and records how to undo them.
 
@@ -709,16 +729,16 @@ class MoveOperation(PatchOperation):
 
             # the value has been detached from its old location, so no copy
             # needed
+            tracker = _AddTracker() if journal is _NO_JOURNAL else None
             try:
                 obj = AddOperation({
                     'op': 'add',
                     'path': self.location,
-                }, pointer_cls=self.pointer_cls)._add(obj, value, journal)
+                }, pointer_cls=self.pointer_cls)._add(obj, value, tracker or journal)
             except (JsonPatchException, JsonPointerException, IndexError):
-                # nothing was added (IndexError: a full bounded deque), so
-                # put the value back, unless the journal of an atomic patch
-                # does so
-                if journal is _NO_JOURNAL:
+                # put the value back if nothing was added (IndexError: a full
+                # bounded deque); the journal of an atomic patch does it itself
+                if tracker and not tracker.reached:
                     if isinstance(subobj, MutableSequence):
                         subobj.insert(part, value)
                     elif isinstance(subobj, MutableMapping):
