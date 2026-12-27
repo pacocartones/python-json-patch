@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/respuestas-40-MV1-proof3"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "5b0b1e1d95a92ed9803e6f5518dc42399bf4e9f0"
+  RED: "42eba2dceccf8144cf62e1da68e855fccd54ce6c"
+  GREEN: "62210e402710c0c89365ed63449917d68d2755c7"
+  REVERT: "8bc2f0a22fade6669f840aa80192b8a81720fa9c"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -r requirements.txt -r requirements-dev.txt pytest flake8"
+  RUNNER: "python -m pytest -p no:subtests"
+  TEST: "tests.py -k \"test_failed_move_in_place_keeps_value_once or test_move_to_proxy\""
+  REASON: "no attribute 'insert'"
+  REPEAT: "10"
+  SUITE: "flake8 . --count && coverage run tests.py && coverage run --append property_tests.py && coverage report --fail-under=100"
+  CASES: "cases.py"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "62210e402710c0c89365ed63449917d68d2755c7", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
